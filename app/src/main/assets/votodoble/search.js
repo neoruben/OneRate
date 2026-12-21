@@ -36,6 +36,9 @@ const TEXT = {
     signedIn: 'Signed in', signedOut: 'Not signed in', unknown: 'Couldn’t check',
     votes: 'votes', noAvg: 'No average rating yet', github: 'Source code on GitHub', version: 'Version',
     trivia: 'Did you know?', triviaNext: 'Tap for another',
+    clearSearch: 'Clear search', closeMenu: 'Close menu', manage: 'Manage',
+    connected: 'Signed in', disconnected: 'Sign in',
+    resultsCount: n => (n === 1 ? '1 result' : `${n} results`),
   },
   es: {
     menu: 'Menú', searchPh: 'Busca una película o serie', search: 'Buscar', navSearch: 'Buscar película',
@@ -56,6 +59,9 @@ const TEXT = {
     signedIn: 'Sesión iniciada', signedOut: 'Sin iniciar sesión', unknown: 'No se pudo comprobar',
     votes: 'votos', noAvg: 'Aún sin nota media', github: 'Código fuente en GitHub', version: 'Versión',
     trivia: '¿Sabías que…?', triviaNext: 'Toca para otra',
+    clearSearch: 'Borrar búsqueda', closeMenu: 'Cerrar menú', manage: 'Gestionar',
+    connected: 'Activa', disconnected: 'Sin sesión',
+    resultsCount: n => (n === 1 ? '1 resultado' : `${n} resultados`),
   },
 }[LANG];
 const T = (k, ...a) => (typeof TEXT[k] === 'function' ? TEXT[k](...a) : TEXT[k]);
@@ -98,17 +104,54 @@ let results = [];
 let searchSeq = 0;
 
 // ---------------------------------------------------------------- búsqueda
-const INTRO = `<div class="msg">${T('intro')}</div>`;
-main.innerHTML = INTRO;
-// Al abrir, la caja de búsqueda está más abajo; sube en cuanto hay resultados o una ficha
+// Al abrir, la caja de búsqueda muestra la portada de OneRate; sube en cuanto hay resultados o una ficha
 const setHome = on => document.body.classList.toggle('home', on);
+const setDetail = on => document.body.classList.toggle('dv-open', on);
+const qInput = $('#q');
+const qClear = $('#q-clear');
+const syncClear = () => { if (qClear) qClear.hidden = !qInput.value.length; };
+
+function paintHomeAccounts(st) {
+  [['fa', 'FilmAffinity'], ['imdb', 'IMDb'], ['lb', 'Letterboxd']].forEach(([k]) => {
+    const pill = $(`#hp-${k}`);
+    const lbl = $(`#hp-st-${k}`);
+    if (!pill || !lbl) return;
+    const v = st && st[k];
+    pill.className = 'home-pill ' + (v === true ? 'on' : v === false ? 'off' : '');
+    lbl.textContent = v === true ? T('connected') : v === false ? T('disconnected') : T('checking');
+  });
+}
+
+function showHome() {
+  setDetail(false);
+  setHome(true);
+  main.className = '';
+  main.innerHTML = `
+    <div class="home-panel">
+      <div class="home-accts-card">
+        <div class="home-accts-hd">
+          <span>${esc(T('accounts'))}</span>
+          <button type="button" id="home-manage">${esc(T('manage'))}</button>
+        </div>
+        <div class="home-pills">
+          <button type="button" class="home-pill" id="hp-fa"><span class="hp-name">FilmAffinity</span><span class="hp-st" id="hp-st-fa">${esc(T('checking'))}</span></button>
+          <button type="button" class="home-pill" id="hp-imdb"><span class="hp-name">IMDb</span><span class="hp-st" id="hp-st-imdb">${esc(T('checking'))}</span></button>
+          <button type="button" class="home-pill" id="hp-lb"><span class="hp-name">Letterboxd</span><span class="hp-st" id="hp-st-lb">${esc(T('checking'))}</span></button>
+        </div>
+      </div>
+    </div>`;
+  $('#home-manage').addEventListener('click', () => setDrawer(true));
+  main.querySelectorAll('.home-pill').forEach(el => el.addEventListener('click', () => setDrawer(true)));
+  getLogins().then(paintHomeAccounts);
+}
 
 async function doSearch(q, { quiet = false } = {}) {
   const seq = ++searchSeq;
-  if (!quiet) { main.className = ''; main.innerHTML = `<div class="msg">${T('searching')} ${DOTS}</div>`; }
+  if (!quiet) { setHome(false); setDetail(false); main.className = ''; main.innerHTML = `<div class="msg">${T('searching')} ${DOTS}</div>`; }
   const r = await send({ type: 'searchImdb', q }).catch(e => ({ error: e.message }));
   if (seq !== searchSeq) return;          // ya se escribió otra cosa
   setHome(false);
+  setDetail(false);
   main.className = '';
   if (r.error) { main.innerHTML = `<div class="msg err">${esc(tmsg(r.error))}</div>`; return; }
   results = r.items || [];
@@ -118,37 +161,57 @@ async function doSearch(q, { quiet = false } = {}) {
 
 // Resultados mientras escribes (con una pequeña pausa para no buscar en cada letra)
 let typingTimer = null;
-$('#q').addEventListener('input', () => {
+qInput.addEventListener('input', () => {
+  syncClear();
   clearTimeout(typingTimer);
-  const q = $('#q').value.trim();
+  const q = qInput.value.trim();
   if (q.length < 2) {
     ++searchSeq;
-    if (!q) { results = []; main.className = ''; main.innerHTML = INTRO; setHome(true); }
+    if (!q) { results = []; showHome(); }
     return;
   }
   typingTimer = setTimeout(() => doSearch(q, { quiet: results.length > 0 }), 300);
 });
 
+if (qClear) {
+  qClear.addEventListener('click', () => {
+    clearTimeout(typingTimer);
+    ++searchSeq;
+    qInput.value = '';
+    syncClear();
+    results = [];
+    showHome();
+    qInput.focus();
+  });
+}
+
 $('#f').addEventListener('submit', ev => {
   ev.preventDefault();
+  syncClear();
   clearTimeout(typingTimer);
-  const q = $('#q').value.trim();
+  const q = qInput.value.trim();
   if (!q) return;
-  $('#q').blur();
+  qInput.blur();
   doSearch(q);
 });
 
 function showList() {
+  setHome(false);
+  setDetail(false);
   main.className = '';
-  main.innerHTML = results.map((it, i) => `
-    <div class="item" data-i="${i}">
-      ${poster(it.image)}
-      <div>
-        <div class="t">${esc(it.title)}</div>
-        <div class="s">${esc([it.year, it.kind].filter(Boolean).join(' · '))}</div>
-        <div class="s">${esc(it.cast || '')}</div>
-      </div>
-    </div>`).join('');
+  main.innerHTML = `
+    <div class="res-hd">${esc(T('resultsCount', results.length))}</div>
+    <div class="results">${results.map((it, i) => `
+      <div class="item" data-i="${i}">
+        ${poster(it.image)}
+        <div class="item-meta">
+          <div class="t">${esc(it.title)}</div>
+          <div class="s">${esc([it.year, it.kind].filter(Boolean).join(' · '))}</div>
+          ${it.cast ? `<div class="s cast">${esc(it.cast)}</div>` : ''}
+        </div>
+        <span class="chev" aria-hidden="true">›</span>
+      </div>`).join('')}
+    </div>`;
   main.querySelectorAll('.item').forEach(el =>
     el.addEventListener('click', () => showMovie(results[+el.dataset.i])));
   main.scrollTop = 0;
@@ -174,7 +237,8 @@ function showAvg(site, r) {
   if (!a) { el.className = 'avg none'; el.textContent = r && r.error ? '' : T('noAvg'); return; }
   const n = a.avg.toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   el.className = 'avg';
-  el.textContent = `★ ${n} / ${a.max}` + (a.count ? ` · ${compact.format(a.count)} ${T('votes')}` : '');
+  el.innerHTML = `<div class="avg-score"><span class="avg-star">★</span><span class="avg-num">${esc(n)}</span><span class="avg-max">/${esc(a.max)}</span></div>`
+    + (a.count ? `<div class="avg-votes">${esc(compact.format(a.count))} ${esc(T('votes'))}</div>` : '');
 }
 const loadAvg = (site, id) => {
   const el = $(`#avg-${site}`);
@@ -192,14 +256,15 @@ const getLogins = (fresh = false) => {
   }
   return loginPromise;
 };
-addEventListener('pageshow', () => getLogins(true));
-getLogins();
+addEventListener('pageshow', () => getLogins(true).then(paintHomeAccounts));
+showHome();
 
 async function showMovie(it) {
   let rating = 0;
   let faChoice = null;
   main.className = 'dv';
   setHome(false);
+  setDetail(true);
   main.innerHTML = `<div class="msg">${T('checkingAccounts')} ${DOTS}</div>`;
 
   // Solo se muestran (y se vota en) las webs donde tienes sesión iniciada
@@ -218,20 +283,23 @@ async function showMovie(it) {
     <button class="ghost" id="back">${T('back')}</button>
     <div class="detail">
       ${poster(it.image)}
-      <div>
+      <div class="detail-meta">
         <h2>${esc(it.title)}</h2>
         <div class="s">${esc([it.year, it.kind].filter(Boolean).join(' · '))}</div>
-        <div class="s">${esc(it.cast || '')}</div>
+        ${it.cast ? `<div class="s cast">${esc(it.cast)}</div>` : ''}
       </div>
     </div>
-    ${/* Cabecera de cada web: nombre a la izquierda y estado del voto a la derecha, en la misma línea,
-         para que al votar no crezca la tarjeta ni se desplace la pantalla */ ''}
-    ${has('imdb') ? `<div class="site imdb"><div class="hd">${LOGO.imdb}<i class="ln"></i><span class="st" id="st-imdb"></span></div><div class="row">${thumb(it.image)}<div class="m">${esc(it.title)} (${esc(it.year || '?')})</div></div><div class="avg none" id="avg-imdb"></div></div>` : ''}
-    ${has('fa') ? `<div class="site fa"><div class="hd">${LOGO.fa}<i class="ln"></i><span class="st" id="st-fa"></span></div><div class="m" id="fa-m">${T('findingMovie')} ${DOTS}</div><div class="avg none" id="avg-fa"></div></div>` : ''}
-    ${has('lb') ? `<div class="site lb"><div class="hd">${LOGO.lb}<span class="lbstars" id="lb-stars"></span><i class="ln"></i><span class="st" id="st-lb"></span></div><div class="m" id="lb-m">${T('findingMovie')} ${DOTS}</div><div class="avg none" id="avg-lb"></div></div>` : ''}
+    <div class="sites">
+      ${has('imdb') ? `<div class="site imdb"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.imdb}</div><div class="row">${thumb(it.image)}<div class="m">${esc(it.title)} (${esc(it.year || '?')})</div></div></div><div class="avg none" id="avg-imdb"></div></div><div class="st" id="st-imdb"></div></div>` : ''}
+      ${has('fa') ? `<div class="site fa"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.fa}</div><div class="m" id="fa-m">${T('findingMovie')} ${DOTS}</div></div><div class="avg none" id="avg-fa"></div></div><div class="site-extra" id="fa-extra"></div><div class="st" id="st-fa"></div></div>` : ''}
+      ${has('lb') ? `<div class="site lb"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.lb}<span class="lbstars" id="lb-stars"></span></div><div class="m" id="lb-m">${T('findingMovie')} ${DOTS}</div></div><div class="avg none" id="avg-lb"></div></div><div class="st" id="st-lb"></div></div>` : ''}
+    </div>
     <div class="trivia-wrap" id="trivia" hidden></div>
     <div class="foot">
-      <h3>${T('yourRating')}</h3>
+      <div class="foot-hd">
+        <h3>${T('yourRating')}</h3>
+        <div class="pick-preview" id="rating-preview"></div>
+      </div>
       <div class="grid">${[...Array(10)].map((_, i) => `<button data-n="${i + 1}">${i + 1}</button>`).join('')}</div>
       <button class="primary vote" id="vote" disabled>${T('pickRating')}</button>
     </div>`;
@@ -239,6 +307,7 @@ async function showMovie(it) {
 
   $('#back').addEventListener('click', showList);
   const voteBtn = $('#vote');
+  const pickPreview = $('#rating-preview');
   let voting = false;
   const refresh = () => {
     if (voting) return;
@@ -251,13 +320,15 @@ async function showMovie(it) {
 
   main.querySelectorAll('.grid button').forEach(b => b.addEventListener('click', () => {
     rating = +b.dataset.n;
-    if (has('lb')) $('#lb-stars').textContent = '★'.repeat(Math.floor(rating / 2)) + (rating % 2 ? '½' : '');
+    const stars = '★'.repeat(Math.floor(rating / 2)) + (rating % 2 ? '½' : '');
+    if (has('lb')) $('#lb-stars').textContent = stars;
+    if (pickPreview) {
+      pickPreview.innerHTML = `<span class="pick-val">${rating}<small>/10</small></span>`
+        + (has('lb') ? `<span class="pick-lb" aria-label="Letterboxd">${stars}</span>` : '');
+    }
     main.querySelectorAll('.grid button').forEach(x => x.classList.toggle('sel', x === b));
     refresh();
   }));
-
-  // Mensaje del voto cortado con «…»: al tocarlo se despliega entero (y se vuelve a plegar)
-  main.querySelectorAll('.site .st').forEach(el => el.addEventListener('click', () => el.classList.toggle('full')));
 
   // IMDb: nota media de la ficha (no depende de las demás webs)
   if (has('imdb')) loadAvg('imdb', it.id);
@@ -276,10 +347,10 @@ async function showMovie(it) {
       </div>`;
       const card = wrap.firstElementChild;
       const txt = card.querySelector('.trivia-txt');
-      // Ajusta el máximo de líneas al hueco disponible para aprovechar todo el espacio sin provocar scroll
+      // Ajusta el máximo de líneas al hueco disponible en .trivia-wrap sin provocar scroll ni estirar la caja
       const hd = card.querySelector('.trivia-hd');
       const lh = parseFloat(getComputedStyle(txt).lineHeight) || 18;
-      const avail = card.clientHeight - 16 - (hd ? hd.offsetHeight + 4 : 0);
+      const avail = wrap.clientHeight - 36 - (hd ? hd.offsetHeight + 4 : 0);
       const lines = Math.floor(avail / lh);
       if (lines < 2) { wrap.hidden = true; return; }
       txt.style.webkitLineClamp = String(lines);
@@ -303,6 +374,7 @@ async function showMovie(it) {
     const movie = { title: it.title, original: it.title, year: it.year, kind: it.kind };
     const fa = await send({ type: 'findFa', movie }).catch(e => ({ error: e.message }));
     const faM = $('#fa-m');
+    const faExtra = $('#fa-extra');
     if (!faM) return;   // ya se salió de la ficha
     if (fa.error || !fa.candidates || !fa.candidates.length) {
       faM.innerHTML = `<span class="err">${esc(tmsg(fa.error) || T('notOnFa'))}</span>`;
@@ -316,23 +388,27 @@ async function showMovie(it) {
       const label = c => `${c.title} (${c.year || '?'})${c.extra ? ' · ' + c.extra : ''}`;
       if (sure) {
         faM.innerHTML = `<div class="row">${thumb(cands[0].image)}<div>${esc(label(cands[0]))}</div></div>`;
+        if (faExtra) faExtra.innerHTML = '';
         loadAvg('fa', cands[0].id);
       } else {
-        // Desplegable propio (con carátulas): cerrado muestra la elegida; al tocarlo se abre la lista
-        faM.innerHTML = `${T('notSure')}
-          <button class="dd" id="fa-dd"><span id="fa-cur">${T('pickMovie')}</span><span class="arrow">▾</span></button>
-          <div class="choices" id="fa-list" hidden>${cands.map((c, i) => `<button class="choice" data-i="${i}">${thumb(c.image)}<span>${esc(label(c))}</span></button>`).join('')}</div>`;
-        const dd = $('#fa-dd'), list = $('#fa-list');
-        const toggle = open => { list.hidden = !open; dd.classList.toggle('open', open); };
-        dd.addEventListener('click', () => toggle(list.hidden));
-        faM.querySelectorAll('.choice').forEach(b => b.addEventListener('click', () => {
-          faChoice = cands[+b.dataset.i];
-          faM.querySelectorAll('.choice').forEach(x => x.classList.toggle('sel', x === b));
-          $('#fa-cur').innerHTML = `<span class="row">${thumb(faChoice.image)}<span>${esc(label(faChoice))}</span></span>`;
-          toggle(false);
-          loadAvg('fa', faChoice.id);
-          refresh();
-        }));
+        // Desplegable propio a ancho completo (con carátulas): cerrado muestra la elegida; al tocarlo se abre la lista
+        faM.textContent = T('notSure');
+        if (faExtra) {
+          faExtra.innerHTML = `
+            <button class="dd" id="fa-dd"><span id="fa-cur">${T('pickMovie')}</span><span class="arrow">▾</span></button>
+            <div class="choices" id="fa-list" hidden>${cands.map((c, i) => `<button class="choice" data-i="${i}">${thumb(c.image)}<span>${esc(label(c))}</span></button>`).join('')}</div>`;
+          const dd = $('#fa-dd'), list = $('#fa-list');
+          const toggle = open => { list.hidden = !open; dd.classList.toggle('open', open); };
+          dd.addEventListener('click', () => toggle(list.hidden));
+          faExtra.querySelectorAll('.choice').forEach(b => b.addEventListener('click', () => {
+            faChoice = cands[+b.dataset.i];
+            faExtra.querySelectorAll('.choice').forEach(x => x.classList.toggle('sel', x === b));
+            $('#fa-cur').innerHTML = `<span class="row">${thumb(faChoice.image)}<span>${esc(label(faChoice))}</span></span>`;
+            toggle(false);
+            loadAvg('fa', faChoice.id);
+            refresh();
+          }));
+        }
       }
     }
   }
@@ -347,7 +423,6 @@ async function showMovie(it) {
     const show = (el, r) => {
       el.className = 'st ' + (r && r.ok ? 'ok' : 'bad');
       el.textContent = r && r.ok ? `✔ ${tmsg(r.msg) || T('done')}` : `✖ ${tmsg(r && (r.msg || r.error)) || T('error')}`;
-      el.title = el.textContent;   // si el texto se corta con «…», al tocarlo se ve entero
     };
     const urls = { imdb: it.url, fa: faChoice && faChoice.url, lb: `https://letterboxd.com/imdb/${it.id}/` };
     // Una después de otra: así solo hay una pestaña oculta a la vez
@@ -369,6 +444,7 @@ function setDrawer(open) {
   if (open) checkLogins();
 }
 $('#burger').addEventListener('click', () => setDrawer(true));
+if ($('#drawer-close')) $('#drawer-close').addEventListener('click', () => setDrawer(false));
 scrim.addEventListener('click', () => setDrawer(false));
 $('#nv-search').addEventListener('click', () => { setDrawer(false); if (/^#signedin=/.test(location.hash)) {
   history.replaceState(null, '', location.pathname);
@@ -411,6 +487,7 @@ async function checkLogins() {
   put($('#lg-fa'), st.fa);
   put($('#lg-imdb'), st.imdb);
   put($('#lg-lb'), st.lb);
+  paintHomeAccounts(st);
 }
 
 // Diferir ligeramente el foco inicial evita desincronizar el IME de GeckoView
