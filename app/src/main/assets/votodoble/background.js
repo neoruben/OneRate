@@ -296,69 +296,110 @@ function parseLbAvg(h) {
 
 async function avgFromPage(url, parse, site) {
   const r = await fetch(url, { credentials: 'include' });
-  if (!r.ok) throw new Error(`${site} respondió ${r.status}`);
-  return { avg: parse(await r.text()) };
+  if (r.status === 202 || !r.ok) throw new Error(`${site} respondió ${r.status}`);
+  const html = await r.text();
+  if (!html || html.length < 500) throw new Error(`${site} bloqueó la petición`);
+  return { avg: parse(html) };
 }
 const imdbAvg = id => avgFromPage(`https://www.imdb.com/title/${encodeURIComponent(id)}/`, parseImdbAvg, 'IMDb');
 const faAvg = id => avgFromPage(`${FA}/film${encodeURIComponent(id)}.html`, parseFaAvg, 'FilmAffinity');
 
-// ---------------------------------------------------------------- curiosidades (IMDb trivia)
-const stripHtml = s => decode(String(s || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' '))
-  .replace(/\s+/g, ' ').trim();
+// ---------------------------------------------------------------- curiosidades (Wikidata + Wikipedia)
+const WIKI_HEADERS = { 'Api-User-Agent': 'OneRate/1.0 (https://github.com/neoruben/OneRate)' };
 
-// Distingue frases en español de las que IMDb deja sin traducir en inglés dentro de /es-es/
-const ES_RE = /\b(el|la|los|las|un|una|unos|unas|de|del|en|con|por|para|que|se|su|sus|al|como|pero|fue|era|son|está|este|esta|esto|película|escena|rodaje|papel|durante)\b/gi;
-const EN_RE = /\b(the|and|was|were|his|her|their|with|from|that|this|which|movie|film|scene|during|about|into|also|when|after|before)\b/gi;
-function isSpanish(t) {
-  if (/[áéíóúüñ¿¡]/i.test(t)) return true;
-  const es = (t.match(ES_RE) || []).length;
-  const en = (t.match(EN_RE) || []).length;
-  return es > en && es >= 2;
+const WIKI_PRI_ES = /^(producci[oó]n|preproducci[oó]n|posproducci[oó]n|postproducci[oó]n|rodaje|filmaci[oó]n|desarrollo|casting|guion|gui[oó]n|efectos|curiosidades|an[eé]cdotas|circunstancias|realizaci[oó]n|dise[nñ]o|vestuario|banda sonora|m[uú]sica|grabaci[oó]n|inspiraci[oó]n|or[ií]genes|concepci[oó]n|elaboraci[oó]n|fotograf[ií]a|edici[oó]n|montaje|escenograf[ií]a|localizaciones|locaciones|antecedentes|creaci[oó]n|g[eé]nesis|comentarios|escenas eliminadas|exactitud)/i;
+const WIKI_SEC_ES = /^(legado|impacto|influencias|recepci[oó]n|taquilla|premios|reconocimientos|galardones|estreno|reestreno|lanzamiento|tem[aá]tica|temas)/i;
+const WIKI_PRI_EN = /^(production|pre-production|post-production|development|casting|filming|principal photography|writing|screenplay|visual effects|special effects|design|costume|music|soundtrack|cinematography|editing|trivia|background|conception|cinematic technique|locations|animation|choreography|deleted scenes|scientific accuracy)/i;
+const WIKI_SEC_EN = /^(legacy|cultural impact|impact|accolades|awards|box office|reception|release|themes|thematic)/i;
+
+function cleanWikiText(s) {
+  return String(s || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\[\d+\]|\[cita requerida\]|\[citation needed\]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-function parseImdbTrivia(html, lang = 'en') {
-  const raw = [];
-  const next = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-  if (next) {
-    try {
-      const data = JSON.parse(next[1]);
-      const walk = node => {
-        if (!node || typeof node !== 'object') return;
-        if (node.isSpoiler === true || node.spoiler === true) return;
-        if (typeof node.plaidHtml === 'string') raw.push(stripHtml(node.plaidHtml));
-        else if (typeof node.htmlContent === 'string') raw.push(stripHtml(node.htmlContent));
-        if (Array.isArray(node)) { for (const x of node) walk(x); }
-        else { for (const k of Object.keys(node)) walk(node[k]); }
-      };
-      walk(data);
-    } catch (e) { /* fallback HTML */ }
-  }
-  if (!raw.length) {
-    for (const m of html.matchAll(/class="[^"]*\bipc-html-content-inner-div\b[^"]*"[^>]*>([\s\S]*?)<\/div>/g)) {
-      raw.push(stripHtml(m[1]));
+function splitWikiFacts(paragraph) {
+  const clean = cleanWikiText(paragraph);
+  if (clean.length < 65 || /:$/.test(clean) || !/[.!?»"]$/.test(clean)) return [];
+  if (/^(?:\(\*\)|[*•–—-])/.test(clean)) return [];
+  if (/^(todas las canciones|all (?:tracks|music|songs|lyrics)|véase también|artículo principal|see also|main article)/i.test(clean)) return [];
+  if (clean.length <= 360) return [clean];
+  const sentences = clean.split(/(?<=[.!?»"])\s+(?=[A-ZÁÉÍÓÚÑ«"¡¿0-9])/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  let buf = '';
+  for (const s of sentences) {
+    if (!buf) {
+      buf = s;
+    } else if (buf.length + 1 + s.length <= 340) {
+      buf += ' ' + s;
+    } else {
+      if (buf.length >= 65 && buf.length <= 420 && /[.!?»"]$/.test(buf)) out.push(buf);
+      buf = s;
     }
   }
-  const uniq = [...new Set(raw)].filter(t => t.length >= 25 && !/^(edit|see more|ver más)$/i.test(t));
-  let byLang = uniq;
-  if (lang === 'es') {
-    const esOnly = uniq.filter(isSpanish);
-    if (esOnly.length) byLang = esOnly;
-  }
-  const short = byLang.filter(t => t.length <= 380);
-  const pool = short.length ? short : byLang.filter(t => t.length <= 500);
-  const list = pool.length ? pool : [...byLang].sort((a, b) => a.length - b.length);
-  return list.slice(0, 10);
+  if (buf.length >= 65 && buf.length <= 420 && /[.!?»"]$/.test(buf)) out.push(buf);
+  return out;
 }
 
-async function imdbTrivia(id, lang) {
-  const enc = encodeURIComponent(id);
-  const urls = lang === 'es'
-    ? [`https://www.imdb.com/es-es/title/${enc}/trivia/`, `https://www.imdb.com/title/${enc}/trivia/`]
-    : [`https://www.imdb.com/title/${enc}/trivia/`];
-  for (const url of urls) {
-    const r = await fetch(url, { credentials: 'include' }).catch(() => null);
-    if (!r || !r.ok) continue;
-    const items = parseImdbTrivia(await r.text(), lang);
+function parseWikiTrivia(extract, lang = 'en') {
+  if (!extract) return [];
+  const priRe = lang === 'es' ? WIKI_PRI_ES : WIKI_PRI_EN;
+  const secRe = lang === 'es' ? WIKI_SEC_ES : WIKI_SEC_EN;
+  const sections = [];
+  const matches = [...String(extract).matchAll(/^==\s*([^=]+?)\s*==$/gm)];
+  for (let i = 0; i < matches.length; i++) {
+    const title = cleanWikiText(matches[i][1]);
+    const start = matches[i].index + matches[i][0].length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : extract.length;
+    sections.push({ title, body: extract.slice(start, end) });
+  }
+  const collect = re => {
+    const facts = [];
+    for (const sec of sections) {
+      if (!re.test(sec.title)) continue;
+      for (const rawPara of sec.body.split(/\n+/)) {
+        const line = rawPara.trim();
+        if (!line || /^=+\s*.*\s*=+$/.test(line)) continue;
+        for (const f of splitWikiFacts(line)) facts.push(f);
+      }
+    }
+    return [...new Set(facts)];
+  };
+  let list = collect(priRe);
+  if (list.length < 3) list = [...new Set([...list, ...collect(secRe)])];
+  return list.slice(0, 12);
+}
+
+async function wikiTrivia(id, lang) {
+  if (!/^tt\d+$/.test(String(id || ''))) return { items: [] };
+  const opts = { credentials: 'omit', headers: WIKI_HEADERS };
+  const sUrl = `https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent('haswbstatement:P345=' + id)}&srlimit=1&format=json&origin=*`;
+  const sr = await fetch(sUrl, opts).catch(() => null);
+  if (!sr || !sr.ok) return { items: [] };
+  const sj = await sr.json().catch(() => null);
+  const qid = sj && sj.query && sj.query.search && sj.query.search[0] && sj.query.search[0].title;
+  if (!qid) return { items: [] };
+
+  const eUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qid)}&props=sitelinks&sitefilter=eswiki|enwiki&format=json&origin=*`;
+  const er = await fetch(eUrl, opts).catch(() => null);
+  if (!er || !er.ok) return { items: [] };
+  const ej = await er.json().catch(() => null);
+  const sl = (ej && ej.entities && ej.entities[qid] && ej.entities[qid].sitelinks) || {};
+  const tries = lang === 'es'
+    ? [['es', sl.eswiki && sl.eswiki.title], ['en', sl.enwiki && sl.enwiki.title]]
+    : [['en', sl.enwiki && sl.enwiki.title]];
+
+  for (const [l, title] of tries) {
+    if (!title) continue;
+    const wUrl = `https://${l}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&titles=${encodeURIComponent(title)}&format=json&origin=*`;
+    const wr = await fetch(wUrl, opts).catch(() => null);
+    if (!wr || !wr.ok) continue;
+    const wj = await wr.json().catch(() => null);
+    const pages = wj && wj.query && wj.query.pages;
+    const page = pages && Object.values(pages)[0];
+    const items = parseWikiTrivia(page && page.extract, l);
     if (items.length) return { items };
   }
   return { items: [] };
@@ -449,7 +490,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'lbInfo': return reply(lbInfo(msg.id).catch(e => ({ error: e.message || String(e) })));
     case 'avgImdb': return reply(imdbAvg(msg.id).catch(e => ({ error: e.message || String(e) })));
     case 'avgFa': return reply(faAvg(msg.id).catch(e => ({ error: e.message || String(e) })));
-    case 'triviaImdb': return reply(imdbTrivia(msg.id, msg.lang).catch(e => ({ error: e.message || String(e) })));
+    case 'triviaImdb': return reply(wikiTrivia(msg.id, msg.lang).catch(e => ({ error: e.message || String(e) })));
     case 'watchLogin': loginWatch = { site: msg.site, until: Date.now() + 10 * 60 * 1000 }; return reply(true);
     case 'loginReturnCheck': return reply(loginReturnCheck(msg.site, tabId));
     case 'loginStatus': return reply(loginStatus());
@@ -465,4 +506,4 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // Para las pruebas con node
-if (typeof module !== 'undefined') module.exports = { parseFaSearch, findImdb, findFa, parseImdbAvg, parseFaAvg, parseLbAvg, parseImdbTrivia };
+if (typeof module !== 'undefined') module.exports = { parseFaSearch, findImdb, findFa, parseImdbAvg, parseFaAvg, parseLbAvg, parseWikiTrivia, avgFromPage };

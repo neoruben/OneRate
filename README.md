@@ -31,7 +31,7 @@ Free and open-source Android app.
 - Shows each site's average rating and vote count right on the movie screen.
 - Pick your rating from 1 to 10 on a single-row bar and it's sent to every site you're signed in to. On Letterboxd it's converted to stars (7 → ★★★½).
 - Only the sites where you're signed in are shown and rated.
-- Shows a short non-spoiler IMDb trivia fact in the movie card while you rate (fills available space without scrolling; tap for another).
+- Shows a short non-spoiler movie trivia fact from Wikipedia (via Wikidata) in the movie card while you rate (fills available space without scrolling; tap for another).
 - Side menu showing your sign-in status on each site. After signing in, the app takes you back to the search automatically.
 - English and Spanish (follows your phone's language).
 
@@ -81,7 +81,7 @@ The app automates, on your behalf, actions you would otherwise do by hand on eac
 - Muestra la nota media y el número de votos de cada web directamente en la ficha.
 - Barra de puntuación del 1 al 10 en una sola fila (en Letterboxd se convierte a medias estrellas: 7 → ★★★½).
 - Solo se muestran y votan las webs donde tienes sesión iniciada.
-- Tarjeta de curiosidades de IMDb (*¿Sabías que…?*), sin spoilers y adaptada al hueco disponible sin provocar scroll (toca para ver otra).
+- Tarjeta de curiosidades de Wikipedia (*¿Sabías que…?*), sin spoilers y adaptada al hueco disponible sin provocar scroll (toca para ver otra).
 - Menú lateral con el estado de sesión en cada web y vuelta automática al buscador tras iniciar sesión.
 
 **Instalación**

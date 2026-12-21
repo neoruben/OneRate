@@ -2,6 +2,13 @@
 
 All notable changes to **OneRate** are documented in this file.
 
+## [1.0.10] - 2026-12-21
+
+### Fixed
+- Switched the movie detail trivia card from IMDb `/trivia/` HTML scraping (now blocked by AWS WAF returning empty HTTP `202` responses) to the official **Wikidata + Wikipedia** MediaWiki JSON APIs, keeping Spanish facts with English fallback.
+- Handled HTTP `202` and empty/tiny challenge bodies in `avgFromPage` so the IMDb card cleanly hides the average rating row instead of falsely showing "No average rating yet" / "Aún sin nota media" when IMDb blocks background fetches.
+- Added `www.wikidata.org`, `es.wikipedia.org`, and `en.wikipedia.org` to `host_permissions` and bumped built-in extension version in `manifest.json` to `1.8.5`.
+
 ## [1.0.9] - 2026-11-24
 
 ### Fixed

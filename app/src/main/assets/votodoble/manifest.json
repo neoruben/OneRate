@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "OneRate",
   "short_name": "OneRate",
-  "version": "1.8.4",
+  "version": "1.8.5",
   "description": "Vota una película una vez y se registra en FilmAffinity, IMDb y Letterboxd. App no oficial.",
   "browser_specific_settings": {
     "gecko": {
@@ -28,7 +28,10 @@
     "https://www.imdb.com/*",
     "https://m.imdb.com/*",
     "https://v3.sg.media-imdb.com/*",
-    "https://letterboxd.com/*"
+    "https://letterboxd.com/*",
+    "https://www.wikidata.org/*",
+    "https://es.wikipedia.org/*",
+    "https://en.wikipedia.org/*"
   ],
   "background": {
     "scripts": [

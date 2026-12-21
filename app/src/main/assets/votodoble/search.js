@@ -262,7 +262,7 @@ async function showMovie(it) {
   // IMDb: nota media de la ficha (no depende de las demás webs)
   if (has('imdb')) loadAvg('imdb', it.id);
 
-  // Curiosidad corta de IMDb para aprovechar el hueco libre mientras se vota (sin provocar scroll)
+  // Curiosidad corta de Wikipedia (resuelta vía Wikidata) para aprovechar el hueco libre mientras se vota (sin provocar scroll)
   send({ type: 'triviaImdb', id: it.id, lang: LANG }).then(res => {
     const wrap = $('#trivia');
     const items = res && res.items;

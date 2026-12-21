@@ -99,10 +99,10 @@ OneRate/
   - Checks `loginStatus` (cached for 30 s, refreshed on `pageshow` and when opening the drawer) and shows only signed-in sites (or sites whose status could not be checked).
   - Fetches in parallel:
     - IMDb average rating (`avgImdb`)
-    - IMDb trivia (`triviaImdb`)
+    - Trivia facts (`triviaImdb`, fetched from Wikipedia via Wikidata using the IMDb `tt` ID)
     - Letterboxd match & average rating (`lbInfo`, resolved directly via `https://letterboxd.com/imdb/<ttId>/`)
     - FilmAffinity candidates (`findFa`), auto-selecting when confident or when a single candidate matches within ±1 year, otherwise showing a poster dropdown.
-  - **IMDb Trivia Card:** Dynamically computes available vertical height inside `.trivia-wrap` and sets `-webkit-line-clamp` so the card expands to fill spare space without triggering scroll (hidden if fewer than 2 lines fit). Tapping cycles through up to 10 facts.
+  - **Trivia Card:** Dynamically computes available vertical height inside `.trivia-wrap` and sets `-webkit-line-clamp` so the card expands to fill spare space without triggering scroll (hidden if fewer than 2 lines fit). Tapping cycles through up to 12 facts from Wikipedia (resolved via Wikidata).
   - **Rating Bar & Sequential Voting:** Single-row `1..10` buttons (converted to half-stars `★`/`½` for Letterboxd). Tapping the vote button submits ratings **sequentially** (one hidden tab at a time) so resource usage stays low and status indicators (`#st-imdb`, `#st-fa`, `#st-lb`) update per site.
 - **Side Drawer:** Displays live sign-in status for FilmAffinity, IMDb, and Letterboxd; tapping a site calls `watchLogin` (if signed out) and navigates to it. Also displays the app version passed via `?v=X.Y.Z` (persisted in `localStorage`).
 
@@ -115,8 +115,8 @@ OneRate/
 | `findFa` | `search.js`, `common.js` | Searches FilmAffinity (`search.php`), parses desktop, mobile, or direct-redirect HTML with regexes, and ranks matches by title/year/director. |
 | `findImdb` | `common.js` | Matches a FilmAffinity movie on IMDb using full/original/shortened queries and title/year/type scoring. |
 | `lbInfo` | `search.js` | Resolves `letterboxd.com/imdb/<id>/` to title, poster thumbnail, and average rating (`/5`). |
-| `avgImdb` / `avgFa` | `search.js` | Fetches and parses aggregate ratings and vote counts from IMDb / FilmAffinity pages. |
-| `triviaImdb` | `search.js` | Fetches IMDb `/trivia/` (`/es-es/` first when `lang === 'es'`), parses non-spoiler items from `__NEXT_DATA__` (or HTML fallback), filters Spanish items with `isSpanish()`, and returns up to 10 concise facts. |
+| `avgImdb` / `avgFa` | `search.js` | Fetches and parses aggregate ratings and vote counts from IMDb / FilmAffinity pages, treating HTTP `202` or tiny challenge responses as errors so the UI hides the row instead of showing "No average rating yet". |
+| `triviaImdb` | `search.js` | Resolves the IMDb `tt` ID to a Wikipedia article via Wikidata (`P345`), fetches the plain-text article extract (`es.wikipedia.org` first when `lang === 'es'`, with `en.wikipedia.org` fallback), and returns up to 12 non-plot facts from production/filming/development sections. |
 | `loginStatus` | `search.js`, `returner.js` | Checks IMDb cookies (`at-main`/`sess-at-main`), FilmAffinity search page HTML (retrying once if signed out to let "remember me" cookies renew), and Letterboxd cookies/homepage (`logged-in`/`logged-out`). |
 | `watchLogin` | `search.js` | Sets a 10-minute `loginWatch` window for a site. |
 | `loginReturnCheck` | `returner.js` | Checks if the watched site is now signed in and instructs `returner.js` to return to `search.html#signedin=<site>`. |
