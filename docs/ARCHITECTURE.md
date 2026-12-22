@@ -31,6 +31,7 @@ flowchart TD
 
 ```text
 OneRate/
+├── .github/workflows/build-debug-apk.yml    # GitHub Actions workflow for debug APK artifacts
 ├── app/
 │   ├── build.gradle.kts                     # Android config, GeckoView dep, debug/release variants, signing
 │   └── src/main/
@@ -103,8 +104,8 @@ OneRate/
     - Letterboxd match & average rating (`lbInfo`, resolved directly via `https://letterboxd.com/imdb/<ttId>/`)
     - FilmAffinity candidates (`findFa`), auto-selecting when confident or when a single candidate matches within ±1 year, otherwise showing a poster dropdown.
   - **Trivia Card:** Dynamically computes available vertical height inside `.trivia-wrap` and sets `-webkit-line-clamp` so the card expands to fill spare space without triggering scroll (hidden if fewer than 2 lines fit). Tapping cycles through up to 12 facts from Wikipedia (resolved via Wikidata).
-  - **Rating Bar & Sequential Voting:** Single-row `1..10` buttons (converted to half-stars `★`/`½` for Letterboxd). Tapping the vote button submits ratings **sequentially** (one hidden tab at a time) so resource usage stays low and status indicators (`#st-imdb`, `#st-fa`, `#st-lb`) update per site.
-- **Side Drawer:** Displays live sign-in status for FilmAffinity, IMDb, and Letterboxd; tapping a site calls `watchLogin` (if signed out) and navigates to it. Also displays the app version passed via `?v=X.Y.Z` (persisted in `localStorage`).
+  - **Rating Grid & Sequential Voting:** Touch-friendly `5×2` (`1..10`) grid with live score and Letterboxd half-star (`★`/`½`) preview. Tapping the vote button submits ratings **sequentially** (one hidden tab at a time) so resource usage stays low and status indicators (`#st-imdb`, `#st-fa`, `#st-lb`) update per site.
+- **Home Screen & Side Drawer:** On launch, the home screen accounts panel (`showHome` / `paintHomeAccounts`) shows live sign-in status for FilmAffinity, IMDb, and Letterboxd. The side drawer displays the same live status; tapping a site calls `watchLogin` (if signed out) and navigates to it. Also displays the app version passed via `?v=X.Y.Z` (persisted in `localStorage`).
 
 ### 4.2 Background Coordinator (`background.js`)
 
