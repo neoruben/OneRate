@@ -2,9 +2,6 @@ name: Build Debug APK
 
 on:
   pull_request:
-  push:
-    branches:
-      - ui-redesign
   workflow_dispatch:
 
 jobs:

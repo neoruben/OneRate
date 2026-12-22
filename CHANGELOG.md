@@ -2,6 +2,18 @@
 
 All notable changes to **OneRate** are documented in this file.
 
+## [1.1.0] - 2026-12-22
+
+### Changed
+- **Full UI redesign** (`search.html`, `search.js`) keeping the dark theme and blue/yellow palette:
+  - **Home screen & search results:** added the OneRate brand header, a live **Your accounts** status panel on launch, a clear-search (`✕`) button, result count header, and card-style search results.
+  - **Movie detail & rating controls:** redesigned IMDb, FilmAffinity, and Letterboxd cards with coloured left accents and large right-aligned average ratings/vote counts; replaced the single-row rating bar with a touch-friendly `5×2` (`1–10`) rating grid with live score and Letterboxd half-star preview; styled the **Search** action as secondary while keeping **Rate** as the primary CTA; prevented vote status truncation; and fitted the trivia card snugly to its content.
+  - **Side drawer:** redesigned account cards with pill status badges, uniform SVG icons, a close (`✕`) button, and a bottom-anchored footer.
+- Bumped built-in extension version in `manifest.json` to `1.8.6`.
+
+### Added
+- GitHub Actions workflow (`.github/workflows/build-debug-apk.yml`) to build installable `OneRate-debug.apk` artifacts on pull requests and manual runs.
+
 ## [1.0.10] - 2026-12-21
 
 ### Fixed
