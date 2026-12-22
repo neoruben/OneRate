@@ -274,6 +274,14 @@ function parseImdbAvg(h) {
   return m ? mkAvg(toNum(m[1]), 10, toNum(m[2])) : null;
 }
 
+// IMDb: su API GraphQL (la misma que usa la web) sigue respondiendo cuando la ficha devuelve 202.
+const IMDB_GRAPHQL = 'https://api.graphql.imdb.com/';
+const IMDB_RATING_QUERY = 'query OneRateTitleRating($id: ID!) { title(id: $id) { ratingsSummary { aggregateRating voteCount } } }';
+function parseImdbRatingSummary(summary) {
+  if (!summary) return null;
+  return mkAvg(toNum(summary.aggregateRating), 10, toNum(summary.voteCount));
+}
+
 // FilmAffinity: <div id="movie-rat-avg" itemprop="ratingValue" content="7.5">7,5</div>
 function parseFaAvg(h) {
   const m = h.match(/itemprop="ratingValue"[^>]*content="([\d.,]+)"/)
@@ -301,7 +309,30 @@ async function avgFromPage(url, parse, site) {
   if (!html || html.length < 500) throw new Error(`${site} bloqueó la petición`);
   return { avg: parse(html) };
 }
-const imdbAvg = id => avgFromPage(`https://www.imdb.com/title/${encodeURIComponent(id)}/`, parseImdbAvg, 'IMDb');
+async function imdbAvg(id) {
+  try {
+    const r = await fetch(IMDB_GRAPHQL, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'x-imdb-client-name': 'imdb-web-next',
+        'x-imdb-user-country': 'ES',
+        'x-imdb-user-language': 'es-ES',
+      },
+      body: JSON.stringify({ query: IMDB_RATING_QUERY, variables: { id: String(id) } }),
+    });
+    if (!r.ok) throw new Error(`IMDb respondió ${r.status}`);
+    const j = await r.json();
+    const title = j && j.data && j.data.title;
+    if (!title) throw new Error((j && j.errors && j.errors[0] && j.errors[0].message) || 'IMDb no devolvió la ficha');
+    return { avg: parseImdbRatingSummary(title.ratingsSummary) };
+  } catch (e) {
+    // Si la API no está disponible, se intenta la ficha HTML como hasta ahora.
+    return avgFromPage(`https://www.imdb.com/title/${encodeURIComponent(id)}/`, parseImdbAvg, 'IMDb');
+  }
+}
 const faAvg = id => avgFromPage(`${FA}/film${encodeURIComponent(id)}.html`, parseFaAvg, 'FilmAffinity');
 
 // ---------------------------------------------------------------- curiosidades (Wikidata + Wikipedia)
@@ -506,4 +537,4 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // Para las pruebas con node
-if (typeof module !== 'undefined') module.exports = { parseFaSearch, findImdb, findFa, parseImdbAvg, parseFaAvg, parseLbAvg, parseWikiTrivia, avgFromPage };
+if (typeof module !== 'undefined') module.exports = { parseFaSearch, findImdb, findFa, parseImdbAvg, parseImdbRatingSummary, parseFaAvg, parseLbAvg, parseWikiTrivia, avgFromPage, imdbAvg };

@@ -116,7 +116,7 @@ OneRate/
 | `findFa` | `search.js`, `common.js` | Searches FilmAffinity (`search.php`), parses desktop, mobile, or direct-redirect HTML with regexes, and ranks matches by title/year/director. |
 | `findImdb` | `common.js` | Matches a FilmAffinity movie on IMDb using full/original/shortened queries and title/year/type scoring. |
 | `lbInfo` | `search.js` | Resolves `letterboxd.com/imdb/<id>/` to title, poster thumbnail, and average rating (`/5`). |
-| `avgImdb` / `avgFa` | `search.js` | Fetches and parses aggregate ratings and vote counts from IMDb / FilmAffinity pages, treating HTTP `202` or tiny challenge responses as errors so the UI hides the row instead of showing "No average rating yet". |
+| `avgImdb` / `avgFa` | `search.js` | `avgImdb` requests the aggregate rating and vote count from IMDb's GraphQL `ratingsSummary` (`api.graphql.imdb.com`), falling back to the title page parser; `avgFa` parses the FilmAffinity page. HTTP `202` or tiny challenge responses are treated as errors so the UI hides the row instead of showing a false "No average rating yet". |
 | `triviaImdb` | `search.js` | Resolves the IMDb `tt` ID to a Wikipedia article via Wikidata (`P345`), fetches the plain-text article extract (`es.wikipedia.org` first when `lang === 'es'`, with `en.wikipedia.org` fallback), and returns up to 12 non-plot facts from production/filming/development sections. |
 | `loginStatus` | `search.js`, `returner.js` | Checks IMDb cookies (`at-main`/`sess-at-main`), FilmAffinity search page HTML (retrying once if signed out to let "remember me" cookies renew), and Letterboxd cookies/homepage (`logged-in`/`logged-out`). |
 | `watchLogin` | `search.js` | Sets a 10-minute `loginWatch` window for a site. |

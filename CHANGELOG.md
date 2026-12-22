@@ -2,6 +2,12 @@
 
 All notable changes to **OneRate** are documented in this file.
 
+## [1.1.1] - 2026-12-22
+
+### Fixed
+- Restored the **IMDb average rating and vote count** on the movie screen. IMDb title pages now return HTTP `202` to background requests, so `avgImdb` queries IMDb's GraphQL `ratingsSummary` through `api.graphql.imdb.com`, with the HTML page parser kept as a fallback.
+- Added `https://api.graphql.imdb.com/*` to `host_permissions` and bumped the built-in extension version in `manifest.json` to `1.8.7`.
+
 ## [1.1.0] - 2026-12-22
 
 ### Changed
