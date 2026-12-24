@@ -80,7 +80,7 @@ const MSG_EN = [
   [/^Se cerró la pestaña$/, 'The tab was closed'],
   [/^Sin pestaña$/, 'No tab'],
   [/^Sin respuesta$/, 'No response'],
-  [/^Ya tenía esa nota$/, 'Already had that rating'],
+  [/^Ya tenía esa nota$/, 'Rating unchanged'],
   [/^No se abrió la ventana de votar$/, 'The rating window didn’t open'],
   [/^FilmAffinity no confirmó el voto$/, 'FilmAffinity didn’t confirm the rating'],
   [/^No encuentro el botón de calificar$/, 'Can’t find the rate button'],
@@ -256,6 +256,16 @@ const getLogins = (fresh = false) => {
   }
   return loginPromise;
 };
+// Para la ficha: antes de esconder una web por «sin sesión» se comprueba otra vez, por si fue un fallo pasajero.
+// Si se confirma, no se repite en cada película.
+const confirmedOff = new Set();
+async function getLoginsForMovie() {
+  let st = await getLogins();
+  const sites = ['imdb', 'fa', 'lb'];
+  if (sites.some(k => st[k] === false && !confirmedOff.has(k))) st = await getLogins(true);
+  sites.forEach(k => (st[k] === false ? confirmedOff.add(k) : confirmedOff.delete(k)));
+  return st;
+}
 addEventListener('pageshow', () => getLogins(true).then(paintHomeAccounts));
 showHome();
 
@@ -268,7 +278,7 @@ async function showMovie(it) {
   main.innerHTML = `<div class="msg">${T('checkingAccounts')} ${DOTS}</div>`;
 
   // Solo se muestran (y se vota en) las webs donde tienes sesión iniciada
-  const st = await getLogins();
+  const st = await getLoginsForMovie();
   const on = ['imdb', 'fa', 'lb'].filter(k => st[k] !== false);   // si no se pudo comprobar, se muestra igual
   if (!on.length) {
     main.innerHTML = `<button class="ghost" id="back">${T('back')}</button>
@@ -280,19 +290,23 @@ async function showMovie(it) {
   const where = on.length === 3 ? T('where3') : on.length === 2 ? T('where2') : T('where1', NAMES[on[0]]);
 
   main.innerHTML = `
-    <button class="ghost" id="back">${T('back')}</button>
-    <div class="detail">
-      ${poster(it.image)}
-      <div class="detail-meta">
-        <h2>${esc(it.title)}</h2>
-        <div class="s">${esc([it.year, it.kind].filter(Boolean).join(' · '))}</div>
-        ${it.cast ? `<div class="s cast">${esc(it.cast)}</div>` : ''}
+    <div class="hero">
+      <div class="hero-bg" ${it.image ? `style="background-image:url('${esc(it.image)}')"` : ''}></div>
+      <img class="hero-img" id="hero-img" alt="">
+      <button class="hero-back" id="back">${T('back')}</button>
+      <div class="detail">
+        ${poster((it.image || '').replace('_UX150_', '_UX300_'))}
+        <div class="detail-meta">
+          <h2>${esc(it.title)}</h2>
+          <div class="s">${esc([it.year, it.kind].filter(Boolean).join(' · '))}</div>
+          ${it.cast ? `<div class="s cast">${esc(it.cast)}</div>` : ''}
+        </div>
       </div>
     </div>
     <div class="sites">
-      ${has('imdb') ? `<div class="site imdb"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.imdb}</div><div class="row">${thumb(it.image)}<div class="m">${esc(it.title)} (${esc(it.year || '?')})</div></div></div><div class="avg none" id="avg-imdb"></div></div><div class="st" id="st-imdb"></div></div>` : ''}
-      ${has('fa') ? `<div class="site fa"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.fa}</div><div class="m" id="fa-m">${T('findingMovie')} ${DOTS}</div></div><div class="avg none" id="avg-fa"></div></div><div class="site-extra" id="fa-extra"></div><div class="st" id="st-fa"></div></div>` : ''}
-      ${has('lb') ? `<div class="site lb"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.lb}<span class="lbstars" id="lb-stars"></span></div><div class="m" id="lb-m">${T('findingMovie')} ${DOTS}</div></div><div class="avg none" id="avg-lb"></div></div><div class="st" id="st-lb"></div></div>` : ''}
+      ${has('imdb') ? `<div class="site imdb"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.imdb}<span class="st" id="st-imdb"></span></div><div class="row">${thumb(it.image)}<div class="m">${esc(it.title)} (${esc(it.year || '?')})</div></div><div class="st-msg" id="st-msg-imdb"></div></div><div class="avg none" id="avg-imdb"></div></div></div>` : ''}
+      ${has('fa') ? `<div class="site fa"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.fa}<span class="st" id="st-fa"></span></div><div class="m" id="fa-m">${T('findingMovie')} ${DOTS}</div><div class="st-msg" id="st-msg-fa"></div></div><div class="avg none" id="avg-fa"></div></div><div class="site-extra" id="fa-extra"></div></div>` : ''}
+      ${has('lb') ? `<div class="site lb"><div class="site-main"><div class="site-info"><div class="hd">${LOGO.lb}<span class="lbstars" id="lb-stars"></span><span class="st" id="st-lb"></span></div><div class="m" id="lb-m">${T('findingMovie')} ${DOTS}</div><div class="st-msg" id="st-msg-lb"></div></div><div class="avg none" id="avg-lb"></div></div></div>` : ''}
     </div>
     <div class="trivia-wrap" id="trivia" hidden></div>
     <div class="foot">
@@ -359,8 +373,16 @@ async function showMovie(it) {
     renderTrivia();
   }, () => {});
 
-  // Letterboxd: la ficha se abre directamente con el código de IMDb (sin buscar por título)
-  if (has('lb')) send({ type: 'lbInfo', id: it.id }).then(lb => {
+  // Letterboxd: la ficha se abre directamente con el código de IMDb (sin buscar por título).
+  // Se pide aunque no haya sesión, porque de ahí sale también el banner de la cabecera
+  const lbReq = send({ type: 'lbInfo', id: it.id });
+  const hero = $('#hero-img');
+  lbReq.then(lb => {
+    if (!lb || !lb.banner) return;       // sin banner se queda la portada desenfocada
+    hero.onload = () => hero.classList.add('on');
+    hero.src = lb.banner;
+  }, () => {});
+  if (has('lb')) lbReq.then(lb => {
     const el = $('#lb-m');
     if (!el) return;
     if (lb && lb.found) showAvg('lb', lb);
@@ -418,17 +440,29 @@ async function showMovie(it) {
     voting = true;
     voteBtn.disabled = true;
     voteBtn.innerHTML = `${T('voting')} ${DOTS}`;
-    const sites = on.map(k => ({ k, el: $(`#st-${k}`) }));
-    sites.forEach(({ el }) => { el.className = 'st'; el.innerHTML = `${T('waiting')} ${DOTS}`; });
-    const show = (el, r) => {
-      el.className = 'st ' + (r && r.ok ? 'ok' : 'bad');
-      el.textContent = r && r.ok ? `✔ ${tmsg(r.msg) || T('done')}` : `✖ ${tmsg(r && (r.msg || r.error)) || T('error')}`;
+    // El estado va en la cabecera de cada tarjeta y el motivo de un fallo, en el sitio del título:
+    // así ninguna tarjeta cambia de altura y no se tapa la curiosidad
+    const sites = on.map(k => ({ k, el: $(`#st-${k}`), why: $(`#st-msg-${k}`) }));
+    sites.forEach(({ el, why }) => {
+      el.className = 'st';
+      el.innerHTML = `${T('waiting')} ${DOTS}`;
+      why.textContent = '';
+      const card = el.closest('.site');
+      card.classList.add('voted');
+      card.classList.remove('failed');
+    });
+    const show = (el, why, r) => {
+      const ok = !!(r && r.ok);
+      el.className = 'st ' + (ok ? 'ok' : 'bad');
+      el.textContent = ok ? `✔ ${tmsg(r.msg) || T('done')}` : `✖ ${T('error')}`;
+      why.textContent = ok ? '' : tmsg(r && (r.msg || r.error)) || '';
+      el.closest('.site').classList.toggle('failed', !!why.textContent);
     };
     const urls = { imdb: it.url, fa: faChoice && faChoice.url, lb: `https://letterboxd.com/imdb/${it.id}/` };
     // Una después de otra: así solo hay una pestaña oculta a la vez
-    for (const { k, el } of sites) {
+    for (const { k, el, why } of sites) {
       el.innerHTML = `${T('voting')} ${DOTS}`;
-      show(el, await send({ type: 'startVote', site: k, url: urls[k], rating }).catch(e => ({ error: e.message })));
+      show(el, why, await send({ type: 'startVote', site: k, url: urls[k], rating }).catch(e => ({ error: e.message })));
     }
     voting = false;
     refresh();

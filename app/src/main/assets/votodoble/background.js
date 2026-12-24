@@ -164,7 +164,15 @@ async function searchImdb(q) {
 }
 
 // Estado de sesión: IMDb por su cookie de usuario; FilmAffinity mirando si la portada ofrece cerrar o iniciar sesión
-async function loginStatus() {
+// Una sola comprobación a la vez: si dos coinciden (al abrir la app pasa siempre) mientras FilmAffinity renueva
+// la sesión, una puede salir como «sin sesión» aunque la haya. Quien llega segundo espera el mismo resultado.
+let loginCheck = null;
+function loginStatus() {
+  if (!loginCheck) loginCheck = checkLoginStatus().finally(() => { loginCheck = null; });
+  return loginCheck;
+}
+
+async function checkLoginStatus() {
   const imdb = await api.cookies.getAll({ domain: 'imdb.com' })
     .then(cs => cs.some(c => c.name === 'at-main' || c.name === 'sess-at-main'))
     .catch(() => null);
@@ -247,15 +255,18 @@ async function lbRate(tabId, rating) {
   return (res && res.result) || { ok: false, msg: 'No se pudo ejecutar el voto en Letterboxd' };
 }
 
-// Ficha de Letterboxd a partir del código de IMDb: título y carátula (para mostrarlos en el buscador)
+// Ficha de Letterboxd a partir del código de IMDb: título, carátula y banner horizontal (para mostrarlos en el buscador)
 async function lbInfo(imdbId) {
   const r = await fetch(`https://letterboxd.com/imdb/${imdbId}/`, { credentials: 'include' });
   if (r.status === 404) return { found: false };
   if (!r.ok) throw new Error(`Letterboxd respondió ${r.status}`);
+  // Si no la tiene, responde 200 con «IMDb ID Not found» sin redirigir a /film/…
+  if (/\/imdb\//.test(r.url)) return { found: false };
   const h = await r.text();
   const title = decode((h.match(/<meta property="og:title" content="([^"]+)"/) || [])[1] || '');
   const image = (h.match(/"image":"(https:\/\/a\.ltrbxd\.com\/resized\/film-poster\/[^"]+)"/) || [])[1] || '';
-  return { found: !!title, title, image: image.replace(/-0-600-0-900-crop/, '-0-140-0-210-crop'), url: r.url, avg: parseLbAvg(h) };
+  const banner = decode((h.match(/data-backdrop="(https:\/\/a\.ltrbxd\.com\/[^"]+)"/) || [])[1] || '');   // no todas tienen
+  return { found: !!title, title, banner, image: image.replace(/-0-600-0-900-crop/, '-0-140-0-210-crop'), url: r.url, avg: parseLbAvg(h) };
 }
 
 // ---------------------------------------------------------------- notas medias

@@ -2,6 +2,23 @@
 
 All notable changes to **OneRate** are documented in this file.
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- **Movie banner** at the top of the movie screen, with a larger poster, title and cast over it. The image comes from the Letterboxd film page the app already requests (`data-backdrop` in `lbInfo`), and it also shows when you are not signed in to Letterboxd. Titles without a banner use their blurred poster as background.
+
+### Changed
+- The `1–10` rating buttons are now in a **single row**, leaving room for the banner.
+- Vote status (Waiting / Rating / Rated) moved to the header of each site card. If a rating fails, the reason replaces the movie title in that card.
+- Shorter English status when the rating was already saved: "Rating unchanged".
+- New screenshots in `README.md` and in the social preview image.
+- Bumped built-in extension version in `manifest.json` to `1.8.8`.
+
+### Fixed
+- The **"Did you know?" card no longer disappears while rating**: site cards keep the same height from loading to the end of the vote.
+- **FilmAffinity (or any site) no longer goes missing from the movie screen while you are signed in.** Simultaneous sign-in checks at launch are now merged into one, and a "signed out" result is checked again before hiding a site.
+- Titles that are not on Letterboxd now say so, instead of showing "IMDb ID Not found" as the movie title.
+
 ## [1.1.1] - 2026-12-22
 
 ### Fixed

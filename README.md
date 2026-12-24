@@ -21,15 +21,16 @@ Free and open-source Android app.
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/onerate-screens.png" width="860" alt="OneRate: start screen, a movie found on the three sites, rating in progress, and the side menu with sign-in status">
+  <img src="screenshots/onerate-screens.png" width="860" alt="OneRate: start screen, search results, movie screen with banner and the three sites, and the side menu with sign-in status">
 </p>
 
 ## Features
 
 - Search movies and series as you type, with poster, year and cast.
 - Finds the same movie on FilmAffinity (by title and year) and on Letterboxd (by its IMDb ID). If it isn't sure, it lets you pick.
+- Movie screen with a banner image, poster and cast.
 - Shows each site's average rating and vote count right on the movie screen.
-- Pick your rating from 1 to 10 on a compact 5×2 grid (with live score and Letterboxd star preview: 7 → ★★★½) and it's sent to every site you're signed in to.
+- Pick your rating from 1 to 10 on a single-row bar (with live score and Letterboxd star preview: 7 → ★★★½) and it's sent to every site you're signed in to.
 - Only the sites where you're signed in are shown and rated.
 - Shows a short non-spoiler movie trivia fact from Wikipedia (via Wikidata) in the movie card while you rate (fills available space without scrolling; tap for another).
 - Home screen accounts panel and side menu showing your live sign-in status on each site. After signing in, the app takes you back to the search automatically.
@@ -78,8 +79,9 @@ The app automates, on your behalf, actions you would otherwise do by hand on eac
 
 - Búsqueda instantánea mientras escribes, con carátula, año y reparto.
 - Empareja automáticamente la película en FilmAffinity (por título y año) y en Letterboxd (por ID de IMDb); si hay dudas, te deja elegir.
+- Ficha de la película con banner, carátula y reparto.
 - Muestra la nota media y el número de votos de cada web directamente en la ficha.
-- Selector de puntuación del 1 al 10 en cuadrícula 5×2 con vista previa de nota y estrellas de Letterboxd (7 → ★★★½).
+- Selector de puntuación del 1 al 10 en una sola fila, con vista previa de nota y estrellas de Letterboxd (7 → ★★★½).
 - Solo se muestran y votan las webs donde tienes sesión iniciada.
 - Tarjeta de curiosidades de Wikipedia (*¿Sabías que…?*), sin spoilers y adaptada al hueco disponible sin provocar scroll (toca para ver otra).
 - Panel de cuentas en la pantalla de inicio y menú lateral con el estado de sesión en vivo en cada web, con vuelta automática al buscador tras iniciar sesión.
